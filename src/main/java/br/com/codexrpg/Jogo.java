@@ -99,11 +99,12 @@ public final class Jogo {
                 return;
             }
 
-            System.out.println("\n1. Avançar  2. Inventário  3. Salvar e voltar ao menu");
+            System.out.println("\n1. Avançar  2. Inventário  3. Árvore de skills  4. Salvar e voltar");
             switch (lerOpcao()) {
                 case "1" -> partida.avancar();
                 case "2" -> menuInventario(partida.getPersonagem());
-                case "3" -> {
+                case "3" -> menuSkills(partida.getPersonagem());
+                case "4" -> {
                     salvar(partida);
                     continuar = false;
                 }
@@ -136,7 +137,7 @@ public final class Jogo {
             System.out.printf("\nSua vida %d/%d | %s %d/%d | %s vida %d%n",
                     jogador.getVida(), jogador.getVidaMaxima(), jogador.getClasse().getNome(),
                     jogador.getRecurso(), jogador.getRecursoMaximo(), inimigo.getNome(), inimigo.getVida());
-            System.out.println("1. Atacar  2. Habilidade  3. Usar poção  4. Ver equipamento");
+            System.out.println("1. Atacar  2. Habilidade da classe  3. Consumível  4. Ver equipamento  5. Skill desbloqueada");
             switch (lerOpcao()) {
                 case "1" -> {
                     int dano = jogador.atacar();
@@ -149,13 +150,12 @@ public final class Jogo {
                     }
                 }
                 case "3" -> {
-                    if (!jogador.usarPocao()) {
-                        System.out.println("Você não tem poções ou sua vida já está cheia.");
-                        continue;
-                    }
-                    System.out.println("A poção recupera 35 pontos de vida.");
+                    if (!menuConsumiveis(jogador)) continue;
                 }
                 case "4" -> mostrarEquipamento(jogador);
+                case "5" -> {
+                    if (!usarSkill(jogador, inimigo)) continue;
+                }
                 default -> {
                     System.out.println("Escolha uma ação válida.");
                     continue;
@@ -176,11 +176,72 @@ public final class Jogo {
         jogador.receberExperiencia(inimigo.getExperiencia());
         jogador.adicionarOuro(inimigo.getOuro());
         System.out.printf("\nVitória! +%d XP e +%d ouro.%n", inimigo.getExperiencia(), inimigo.getOuro());
+        jogador.adicionarPontosSkill(inimigo.getPontosSkill());
+        System.out.printf("+%d pontos de skill.%n", inimigo.getPontosSkill());
         if (inimigo.getItem() != null) {
             jogador.adicionarItem(inimigo.getItem());
             System.out.println("Encontrado: " + inimigo.getItem().getNome());
         }
         return true;
+    }
+
+    private boolean usarSkill(Personagem jogador, Inimigo inimigo) {
+        List<SkillTree.Skill> skills = SkillTree.para(jogador.getClasse()).stream()
+                .filter(skill -> jogador.temSkill(skill.id())).toList();
+        if (skills.isEmpty()) {
+            System.out.println("Você ainda não desbloqueou skills. Veja a árvore entre os encontros.");
+            return false;
+        }
+        for (int i = 0; i < skills.size(); i++) {
+            SkillTree.Skill skill = skills.get(i);
+            System.out.printf("%d. %s — %s%n", i + 1, skill.nome(), skill.descricao());
+        }
+        System.out.println("0. Voltar");
+        int escolha = lerNumero(0, skills.size());
+        if (escolha == 0) return false;
+        SkillTree.Skill skill = skills.get(escolha - 1);
+        int resultado = jogador.ativarSkill(skill);
+        if (resultado < 0) {
+            System.out.println("Não há foco suficiente para esta skill.");
+            return false;
+        }
+        mostrarEfeitoSkill(skill, resultado, inimigo);
+        return true;
+    }
+
+    private void mostrarEfeitoSkill(SkillTree.Skill skill, int resultado, Inimigo inimigo) {
+        switch (skill.efeito()) {
+            case DANO -> {
+                inimigo.receberDano(resultado);
+                System.out.printf("%s causa %d de dano.%n", skill.nome(), resultado);
+            }
+            case DEFESA -> System.out.printf("%s reduz o próximo golpe em %d.%n", skill.nome(), resultado);
+            case FOCO -> System.out.printf("%s recupera %d de foco.%n", skill.nome(), resultado);
+            case CURA -> System.out.printf("%s recupera %d de vida.%n", skill.nome(), resultado);
+        }
+    }
+
+    private void menuSkills(Personagem jogador) {
+        List<SkillTree.Skill> skills = SkillTree.para(jogador.getClasse());
+        System.out.printf("\nÁRVORE DE SKILLS — %s | pontos disponíveis: %d%n",
+                jogador.getClasse().getNome(), jogador.getPontosSkill());
+        for (int i = 0; i < skills.size(); i++) {
+            SkillTree.Skill skill = skills.get(i);
+            String estado = jogador.temSkill(skill.id()) ? "DESBLOQUEADA"
+                    : jogador.getNivel() < skill.nivelMinimo() ? "nível " + skill.nivelMinimo()
+                    : "bloqueada";
+            System.out.printf("%2d. %-24s [%-14s] Nv.%d — %s%n",
+                    i + 1, skill.nome(), estado, skill.nivelMinimo(), skill.descricao());
+        }
+        System.out.println("Digite o número de uma skill para desbloquear ou 0 para voltar.");
+        int escolha = lerNumero(0, skills.size());
+        if (escolha == 0) return;
+        SkillTree.Skill skill = skills.get(escolha - 1);
+        if (jogador.desbloquearSkill(skill)) {
+            System.out.println("Desbloqueada: " + skill.nome() + ".");
+        } else {
+            System.out.println("Skill bloqueada. Confira nível, pré-requisito e pontos disponíveis.");
+        }
     }
 
     private boolean usarHabilidade(Personagem jogador, Inimigo inimigo) {
@@ -232,9 +293,9 @@ public final class Jogo {
                 System.out.println("(vazio)");
             }
             for (int i = 0; i < itens.size(); i++) {
-                System.out.printf("%d. %s%n", i + 1, itens.get(i).getNome());
+                System.out.printf("%d. %s — %s%n", i + 1, itens.get(i).getNome(), itens.get(i).getDescricao());
             }
-            System.out.println("E. Equipamento  U. Usar poção  0. Voltar");
+            System.out.println("E. Equipar item  U. Usar consumível  0. Voltar");
             String opcao = lerOpcao();
             if ("0".equals(opcao)) {
                 aberto = false;
@@ -243,15 +304,32 @@ public final class Jogo {
                 System.out.println("Digite o número do equipamento para usar, ou 0 para voltar.");
                 equiparItem(jogador);
             } else if ("U".equalsIgnoreCase(opcao)) {
-                if (jogador.usarPocao()) {
-                    System.out.println("Você usou uma poção.");
-                } else {
-                    System.out.println("Sem poções disponíveis ou vida já cheia.");
-                }
+                menuConsumiveis(jogador);
             } else {
                 System.out.println("Opção inválida.");
             }
         }
+    }
+
+    private boolean menuConsumiveis(Personagem jogador) {
+        List<Item> itens = jogador.getConsumiveis();
+        if (itens.isEmpty()) {
+            System.out.println("Você não carrega consumíveis.");
+            return false;
+        }
+        for (int i = 0; i < itens.size(); i++) {
+            System.out.printf("%d. %s — %s%n", i + 1, itens.get(i).getNome(), itens.get(i).getDescricao());
+        }
+        System.out.println("0. Voltar");
+        int escolha = lerNumero(0, itens.size());
+        if (escolha == 0) return false;
+        Item item = itens.get(escolha - 1);
+        if (!jogador.usarConsumivel(item)) {
+            System.out.println("Esse consumível não pode ser usado agora.");
+            return false;
+        }
+        System.out.println("Usado: " + item.getNome() + ".");
+        return true;
     }
 
     private void equiparItem(Personagem jogador) {

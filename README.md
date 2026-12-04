@@ -26,7 +26,9 @@ java -jar target/codex-rpg-0.1.0-SNAPSHOT.jar --terminal
 - Masmorra com mapa de salas, encontros, áreas de descanso e chefe.
 - Combate por turnos com ataque, habilidade, poções, defesa e equipamentos.
 - Inventário, ouro, armas e armaduras encontrados durante a aventura.
+- Consumíveis de cura e foco, elixires e tônicos que dão bônus temporários de dano ou defesa.
 - Experiência e níveis, que aumentam atributos do personagem.
+- Árvore de 20 skills originais para cada classe, divididas em quatro ramos com pré-requisitos, níveis mínimos e pontos de desbloqueio. As skills ativadas causam dano, curam, protegem ou recuperam foco.
 - Salvamento e carregamento pelo menu. A gravação fica em `saves/partida.txt` no diretório de execução.
 - Entrada inválida é rejeitada sem avançar o turno.
 

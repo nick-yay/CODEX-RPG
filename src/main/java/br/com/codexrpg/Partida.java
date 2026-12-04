@@ -41,6 +41,12 @@ public final class Partida {
         dados.setProperty("experiencia", Integer.toString(personagem.getExperiencia()));
         dados.setProperty("ouro", Integer.toString(personagem.getOuro()));
         dados.setProperty("recurso", Integer.toString(personagem.getRecurso()));
+        dados.setProperty("pontosSkill", Integer.toString(personagem.getPontosSkill()));
+        dados.setProperty("skills", String.join(",", personagem.getSkillsDesbloqueadas()));
+        dados.setProperty("bonusDano", Integer.toString(personagem.getBonusDanoTemporario()));
+        dados.setProperty("turnosDano", Integer.toString(personagem.getTurnosBonusDano()));
+        dados.setProperty("bonusDefesa", Integer.toString(personagem.getBonusDefesaTemporario()));
+        dados.setProperty("turnosDefesa", Integer.toString(personagem.getTurnosBonusDefesa()));
         dados.setProperty("sala", Integer.toString(salaAtual));
         dados.setProperty("salaConcluida", Boolean.toString(salaConcluida));
         dados.setProperty("itens", personagem.getInventario().stream()
@@ -77,8 +83,17 @@ public final class Partida {
         int experiencia = lerInteiro(dados, "experiencia", 0, 0, 100000);
         int ouro = lerInteiro(dados, "ouro", 0, 0, 100000);
         int recurso = lerInteiro(dados, "recurso", classe.getRecursoMaximo(), 0, 10000);
+        int pontosSkill = lerInteiro(dados, "pontosSkill", 1, 0, 1000);
         int vida = lerInteiro(dados, "vida", classe.getVidaMaxima(), 0, 10000);
-        personagem.restaurar(vida, nivel, experiencia, ouro, recurso, itens, arma, armadura);
+        var skills = dados.getProperty("skills", "").isBlank()
+                ? java.util.Set.<String>of()
+                : java.util.Set.of(dados.getProperty("skills").split(","));
+        personagem.restaurar(vida, nivel, experiencia, ouro, recurso, pontosSkill, itens, arma, armadura, skills);
+        personagem.restaurarBuffs(
+                lerInteiro(dados, "bonusDano", 0, 0, 100),
+                lerInteiro(dados, "turnosDano", 0, 0, 100),
+                lerInteiro(dados, "bonusDefesa", 0, 0, 100),
+                lerInteiro(dados, "turnosDefesa", 0, 0, 100));
 
         Partida partida = new Partida(personagem);
         partida.salaAtual = lerInteiro(dados, "sala", 0, 0, Sala.values().length - 1);

@@ -9,7 +9,6 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
-import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -39,6 +38,7 @@ public final class InterfaceGrafica {
     private final JButton atacar = new JButton("Atacar");
     private final JButton habilidade = new JButton("Habilidade");
     private final JButton pocao = new JButton("Usar poção");
+    private final JButton skill = new JButton("Skill");
     private final JButton salvar = new JButton("Salvar e sair");
 
     private Partida partida;
@@ -65,6 +65,7 @@ public final class InterfaceGrafica {
         atacar.addActionListener(evento -> turno("ataque"));
         habilidade.addActionListener(evento -> turno("habilidade"));
         pocao.addActionListener(evento -> turno("pocao"));
+        skill.addActionListener(evento -> turno("skill"));
         salvar.addActionListener(evento -> salvarPartida());
         cabecalho.setForeground(VERDE);
         cabecalho.setFont(new Font(Font.MONOSPACED, Font.BOLD, 18));
@@ -207,19 +208,23 @@ public final class InterfaceGrafica {
         registro.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
         centro.add(new JScrollPane(registro), BorderLayout.CENTER);
 
-        JPanel acoes = new JPanel(new GridLayout(2, 3, 8, 8));
+        JPanel acoes = new JPanel(new GridLayout(2, 4, 8, 8));
         acoes.setOpaque(false);
         JButton inventario = botao("Inventário");
+        JButton arvore = botao("Árvore de skills");
         JButton equipamento = botao("Equipar item");
         salvar.setFont(FONTE);
         salvar.setForeground(VERDE);
         salvar.setBackground(PAINEL);
         inventario.addActionListener(evento -> mostrarInventario());
         equipamento.addActionListener(evento -> equiparItem());
+        arvore.addActionListener(evento -> mostrarArvoreSkills());
         acoes.add(atacar);
         acoes.add(habilidade);
         acoes.add(pocao);
+        acoes.add(skill);
         acoes.add(inventario);
+        acoes.add(arvore);
         acoes.add(equipamento);
         acoes.add(avancar);
         centro.add(acoes, BorderLayout.SOUTH);
@@ -239,6 +244,7 @@ public final class InterfaceGrafica {
                 escrever("Você ataca e causa " + dano + " de dano.\n");
             }
             case "habilidade" -> concluiuTurno = usarHabilidade(jogador);
+            case "skill" -> concluiuTurno = usarSkill(jogador);
             case "pocao" -> {
                 concluiuTurno = jogador.usarPocao();
                 if (concluiuTurno) escrever("A poção recupera até 35 pontos de vida.\n");
@@ -247,9 +253,7 @@ public final class InterfaceGrafica {
             default -> concluiuTurno = false;
         }
         if (concluiuTurno && inimigo.estaVivo()) {
-            int dano = jogador.defender(inimigo.getDano());
-            jogador.receberDano(dano);
-            escrever(inimigo.getNome() + " ataca e causa " + dano + " de dano.\n");
+            turnoInimigo();
         }
         if (!jogador.estaVivo()) {
             escrever("Você caiu na masmorra. A aventura terminou.\n");
@@ -293,7 +297,9 @@ public final class InterfaceGrafica {
         Personagem jogador = partida.getPersonagem();
         jogador.receberExperiencia(inimigo.getExperiencia());
         jogador.adicionarOuro(inimigo.getOuro());
-        escrever("Vitória! +" + inimigo.getExperiencia() + " XP, +" + inimigo.getOuro() + " ouro.\n");
+        jogador.adicionarPontosSkill(inimigo.getPontosSkill());
+        escrever("Vitória! +" + inimigo.getExperiencia() + " XP, +" + inimigo.getOuro()
+                + " ouro, +" + inimigo.getPontosSkill() + " pontos de skill.\n");
         if (inimigo.getItem() != null) {
             jogador.adicionarItem(inimigo.getItem());
             escrever("Encontrado: " + inimigo.getItem().getNome() + ".\n");
@@ -335,22 +341,127 @@ public final class InterfaceGrafica {
                 + jogador.getVida() + "/" + jogador.getVidaMaxima() + "\n"
                 + "FOCO  " + barra(jogador.getRecurso(), jogador.getRecursoMaximo()) + " "
                 + jogador.getRecurso() + "/" + jogador.getRecursoMaximo() + "\n"
-                + "XP " + jogador.getExperiencia() + "   OURO " + jogador.getOuro());
+                + "XP " + jogador.getExperiencia() + "   OURO " + jogador.getOuro()
+                + "\nPONTOS DE SKILL " + jogador.getPontosSkill()
+                + (jogador.getTurnosBonusDano() > 0 ? "\nFORÇA +" + jogador.getBonusDanoTemporario()
+                + " / " + jogador.getTurnosBonusDano() + " turnos" : "")
+                + (jogador.getTurnosBonusDefesa() > 0 ? "\nGUARDA +" + jogador.getBonusDefesaTemporario()
+                + " / " + jogador.getTurnosBonusDefesa() + " turnos" : ""));
         boolean emCombate = inimigo != null && inimigo.estaVivo();
         salvar.setEnabled(!emCombate);
         atacar.setEnabled(emCombate);
         habilidade.setEnabled(emCombate);
         pocao.setEnabled(emCombate);
+        skill.setEnabled(emCombate && !jogador.getSkillsDesbloqueadas().isEmpty());
         avancar.setEnabled(partida.isSalaConcluida() && sala != Sala.BOSS);
     }
 
     private void mostrarInventario() {
         Personagem jogador = partida.getPersonagem();
-        StringBuilder texto = new StringBuilder("Ouro: ").append(jogador.getOuro()).append("\n\n");
-        List<Item> itens = jogador.getInventario();
-        for (Item item : itens) texto.append("• ").append(item.getNome()).append('\n');
-        if (itens.isEmpty()) texto.append("Inventário vazio.");
-        JOptionPane.showMessageDialog(janela, texto.toString(), "Inventário", JOptionPane.INFORMATION_MESSAGE);
+        StringBuilder texto = new StringBuilder("Ouro: ").append(jogador.getOuro()).append("\n");
+        texto.append("Arma: ").append(jogador.getArmaEquipada() == null ? "nenhuma" : jogador.getArmaEquipada().getNome()).append('\n');
+        texto.append("Armadura: ").append(jogador.getArmaduraEquipada() == null ? "nenhuma" : jogador.getArmaduraEquipada().getNome()).append("\n\n");
+        for (Item item : jogador.getInventario()) {
+            texto.append("• ").append(item.getNome()).append(" — ").append(item.getDescricao()).append('\n');
+        }
+        if (jogador.getInventario().isEmpty()) texto.append("Inventário vazio.");
+        Object[] opcoes = {"Usar consumível", "Equipar equipamento", "Fechar"};
+        int escolha = JOptionPane.showOptionDialog(janela, texto.toString(), "Inventário",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, opcoes, opcoes[0]);
+        if (escolha == 0) usarConsumivelGUI();
+        if (escolha == 1) equiparItem();
+    }
+
+    private void usarConsumivelGUI() {
+        List<Item> itens = partida.getPersonagem().getConsumiveis();
+        if (itens.isEmpty()) {
+            escrever("Você não carrega consumíveis.\n");
+            return;
+        }
+        Item item = (Item) JOptionPane.showInputDialog(janela, "Escolha um consumível", "Usar item",
+                JOptionPane.PLAIN_MESSAGE, null, itens.toArray(), itens.get(0));
+        if (item == null) return;
+        if (!partida.getPersonagem().usarConsumivel(item)) {
+            escrever("Este consumível não pode ser usado agora.\n");
+            return;
+        }
+        escrever("Usado: " + item.getNome() + ". " + item.getDescricao() + "\n");
+        if (inimigo != null && inimigo.estaVivo()) {
+            turnoInimigo();
+            if (!partida.getPersonagem().estaVivo()) encerrarAventura(false);
+        }
+        atualizarTela();
+    }
+
+    private void turnoInimigo() {
+        if (inimigo == null || !inimigo.estaVivo()) return;
+        Personagem jogador = partida.getPersonagem();
+        int dano = jogador.defender(inimigo.getDano());
+        jogador.receberDano(dano);
+        escrever(inimigo.getNome() + " ataca e causa " + dano + " de dano.\n");
+    }
+
+    private void mostrarArvoreSkills() {
+        Personagem jogador = partida.getPersonagem();
+        List<SkillTree.Skill> skills = SkillTree.para(jogador.getClasse());
+        StringBuilder texto = new StringBuilder("Pontos disponíveis: ").append(jogador.getPontosSkill()).append("\n\n");
+        for (SkillTree.Skill skill : skills) {
+            String estado = jogador.temSkill(skill.id()) ? "[OK]" : "[ ]";
+            texto.append(estado).append(" Nv.").append(skill.nivelMinimo()).append(" ")
+                    .append(skill.ramo()).append(" / ").append(skill.nome()).append(" — ")
+                    .append(skill.descricao()).append('\n');
+        }
+        JOptionPane.showMessageDialog(janela, new JScrollPane(areaComTexto(texto.toString())),
+                "Árvore de skills: " + jogador.getClasse().getNome(), JOptionPane.INFORMATION_MESSAGE);
+        SkillTree.Skill[] desbloqueaveis = skills.stream().filter(skill -> !jogador.temSkill(skill.id()))
+                .toArray(SkillTree.Skill[]::new);
+        if (desbloqueaveis.length == 0 || jogador.getPontosSkill() == 0) return;
+        SkillTree.Skill escolhida = (SkillTree.Skill) JOptionPane.showInputDialog(janela,
+                "Escolha uma skill para tentar desbloquear", "Desbloquear skill",
+                JOptionPane.PLAIN_MESSAGE, null, desbloqueaveis, desbloqueaveis[0]);
+        if (escolhida == null) return;
+        if (jogador.desbloquearSkill(escolhida)) {
+            escrever("Skill desbloqueada: " + escolhida.nome() + ".\n");
+        } else {
+            JOptionPane.showMessageDialog(janela,
+                    "Requer nível " + escolhida.nivelMinimo() + ", a skill anterior do ramo e um ponto disponível.",
+                    "Pré-requisito pendente", JOptionPane.INFORMATION_MESSAGE);
+        }
+        atualizarTela();
+    }
+
+    private JTextArea areaComTexto(String texto) {
+        JTextArea area = areaTexto();
+        area.setText(texto);
+        return area;
+    }
+
+    private boolean usarSkill(Personagem jogador) {
+        List<SkillTree.Skill> desbloqueadas = SkillTree.para(jogador.getClasse()).stream()
+                .filter(skill -> jogador.temSkill(skill.id())).toList();
+        if (desbloqueadas.isEmpty()) {
+            escrever("Desbloqueie skills na árvore para usá-las.\n");
+            return false;
+        }
+        SkillTree.Skill escolhida = (SkillTree.Skill) JOptionPane.showInputDialog(janela,
+                "Escolha uma skill", "Usar skill", JOptionPane.PLAIN_MESSAGE,
+                null, desbloqueadas.toArray(), desbloqueadas.get(0));
+        if (escolhida == null) return false;
+        int resultado = jogador.ativarSkill(escolhida);
+        if (resultado < 0) {
+            escrever("Foco insuficiente para " + escolhida.nome() + ".\n");
+            return false;
+        }
+        switch (escolhida.efeito()) {
+            case DANO -> {
+                inimigo.receberDano(resultado);
+                escrever(escolhida.nome() + " causa " + resultado + " de dano.\n");
+            }
+            case DEFESA -> escrever(escolhida.nome() + " reduz o próximo golpe em " + resultado + ".\n");
+            case FOCO -> escrever(escolhida.nome() + " recupera " + resultado + " de foco.\n");
+            case CURA -> escrever(escolhida.nome() + " recupera " + resultado + " de vida.\n");
+        }
+        return true;
     }
 
     private void equiparItem() {
@@ -398,6 +509,7 @@ public final class InterfaceGrafica {
         atacar.setEnabled(false);
         habilidade.setEnabled(false);
         pocao.setEnabled(false);
+        skill.setEnabled(false);
         avancar.setEnabled(false);
         JButton voltar = botao("Voltar ao início");
         voltar.addActionListener(evento -> mostrarInicio());
