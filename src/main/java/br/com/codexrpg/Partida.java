@@ -1,0 +1,100 @@
+package br.com.codexrpg;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Properties;
+import java.util.stream.Collectors;
+
+public final class Partida {
+    private final Personagem personagem;
+    private int salaAtual;
+    private boolean salaConcluida;
+
+    public Partida(Personagem personagem) {
+        this.personagem = personagem;
+    }
+
+    public Personagem getPersonagem() { return personagem; }
+    public int getSalaAtual() { return salaAtual; }
+    public boolean isSalaConcluida() { return salaConcluida; }
+
+    public void concluirSala() { salaConcluida = true; }
+
+    public void avancar() {
+        salaAtual = Math.min(salaAtual + 1, Sala.values().length - 1);
+        salaConcluida = false;
+    }
+
+    public void salvar(Path arquivo) throws IOException {
+        Properties dados = new Properties();
+        dados.setProperty("nome", personagem.getNome());
+        dados.setProperty("classe", personagem.getClasse().name());
+        dados.setProperty("vida", Integer.toString(personagem.getVida()));
+        dados.setProperty("nivel", Integer.toString(personagem.getNivel()));
+        dados.setProperty("experiencia", Integer.toString(personagem.getExperiencia()));
+        dados.setProperty("ouro", Integer.toString(personagem.getOuro()));
+        dados.setProperty("recurso", Integer.toString(personagem.getRecurso()));
+        dados.setProperty("sala", Integer.toString(salaAtual));
+        dados.setProperty("salaConcluida", Boolean.toString(salaConcluida));
+        dados.setProperty("itens", personagem.getInventario().stream()
+                .map(Enum::name).collect(Collectors.joining(",")));
+        dados.setProperty("arma", personagem.getArmaEquipada() == null ? "" : personagem.getArmaEquipada().name());
+        dados.setProperty("armadura", personagem.getArmaduraEquipada() == null ? "" : personagem.getArmaduraEquipada().name());
+
+        Path temporario = arquivo.resolveSibling(arquivo.getFileName() + ".tmp");
+        try (OutputStream saida = Files.newOutputStream(temporario)) {
+            dados.store(saida, "CODEX-RPG save");
+        }
+        try {
+            Files.move(temporario, arquivo, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException erro) {
+            Files.move(temporario, arquivo, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    public static Partida carregar(Path arquivo) throws IOException {
+        Properties dados = new Properties();
+        try (InputStream entrada = Files.newInputStream(arquivo)) {
+            dados.load(entrada);
+        }
+        Classe classe = Classe.valueOf(dados.getProperty("classe"));
+        Personagem personagem = new Personagem(dados.getProperty("nome", "Aventureiro"), classe);
+        List<Item> itens = new ArrayList<>();
+        String listaItens = dados.getProperty("itens", "");
+        if (!listaItens.isBlank()) {
+            Arrays.stream(listaItens.split(",")).map(Item::valueOf).forEach(itens::add);
+        }
+        Item arma = lerItem(dados.getProperty("arma", ""));
+        Item armadura = lerItem(dados.getProperty("armadura", ""));
+        int nivel = lerInteiro(dados, "nivel", 1, 1, 99);
+        int experiencia = lerInteiro(dados, "experiencia", 0, 0, 100000);
+        int ouro = lerInteiro(dados, "ouro", 0, 0, 100000);
+        int recurso = lerInteiro(dados, "recurso", classe.getRecursoMaximo(), 0, 10000);
+        int vida = lerInteiro(dados, "vida", classe.getVidaMaxima(), 0, 10000);
+        personagem.restaurar(vida, nivel, experiencia, ouro, recurso, itens, arma, armadura);
+
+        Partida partida = new Partida(personagem);
+        partida.salaAtual = lerInteiro(dados, "sala", 0, 0, Sala.values().length - 1);
+        partida.salaConcluida = Boolean.parseBoolean(dados.getProperty("salaConcluida", "false"));
+        return partida;
+    }
+
+    private static int lerInteiro(Properties dados, String chave, int padrao, int minimo, int maximo) {
+        int valor = Integer.parseInt(dados.getProperty(chave, Integer.toString(padrao)));
+        if (valor < minimo || valor > maximo) {
+            throw new IllegalArgumentException("Valor inválido no campo " + chave + ".");
+        }
+        return valor;
+    }
+
+    private static Item lerItem(String nome) {
+        return nome.isBlank() ? null : Item.valueOf(nome);
+    }
+}

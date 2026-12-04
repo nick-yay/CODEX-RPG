@@ -1,6 +1,6 @@
 # CODEX-RPG
 
-RPG de fantasia para terminal, escrito em Java. O projeto começa com a estrutura Maven, seleção das cinco classes e controlador `Jogo` implementado como Singleton.
+RPG de fantasia para terminal, escrito em Java 21. O controlador principal `Jogo` usa Singleton, e regras e estado da campanha ficam em classes próprias.
 
 ## Requisitos
 
@@ -14,18 +14,24 @@ mvn package
 java -jar target/codex-rpg-0.1.0-SNAPSHOT.jar
 ```
 
-## Classes iniciais
+## Funcionalidades
 
-| Classe | Vida | Dano | Habilidade temática |
+- Cinco classes jogáveis com atributos, recursos e habilidades próprias.
+- Masmorra com mapa de salas, encontros, áreas de descanso e chefe.
+- Combate por turnos com ataque, habilidade, poções, defesa e equipamentos.
+- Inventário, ouro, armas e armaduras encontrados durante a aventura.
+- Experiência e níveis, que aumentam atributos do personagem.
+- Salvamento e carregamento pelo menu. A gravação fica em `saves/partida.txt` no diretório de execução.
+- Entrada inválida é rejeitada sem avançar o turno.
+
+O escopo atual mantém uma campanha individual controlada pelo terminal. Cooperativo e interface gráfica ainda precisam de um desenho próprio para encaixar no fluxo atual.
+
+## Classes
+
+| Classe | Vida inicial | Dano | Habilidade |
 |---|---:|---:|---|
 | Mago | 70 | 12 | Bola de Fogo |
-| Arqueiro | 90 | 15 | Tiro Preciso |
+| Arqueiro | 90 | 15 | Tiro Preciso e bônus no primeiro disparo de cada combate |
 | Guerreiro | 130 | 14 | Postura Defensiva |
 | Monge | 105 | 12 | Meditação |
 | Ladino | 85 | 16 | Ataque Furtivo |
-
-## Próximos passos
-
-- Implementar combates por turnos e habilidades especiais.
-- Montar uma masmorra curta com encontros e chefe.
-- Adicionar testes unitários para as regras de combate.
