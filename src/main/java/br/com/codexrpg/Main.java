@@ -5,6 +5,10 @@ public final class Main {
     }
 
     public static void main(String[] args) {
-        Jogo.getInstancia().iniciar();
+        if (args.length > 0 && "--terminal".equalsIgnoreCase(args[0])) {
+            Jogo.getInstancia().iniciar();
+            return;
+        }
+        InterfaceGrafica.iniciar();
     }
 }

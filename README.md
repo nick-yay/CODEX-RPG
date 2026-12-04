@@ -7,11 +7,17 @@ RPG de fantasia para terminal, escrito em Java 21. O controlador principal `Jogo
 - Java 21 ou superior
 - Maven 3.9 ou superior
 
-## Executar
+## Executar com interface gráfica
 
 ```bash
 mvn package
 java -jar target/codex-rpg-0.1.0-SNAPSHOT.jar
+```
+
+O jogo abre em uma janela Swing com tema de terminal, mapa e ilustrações ASCII. Para usar o modo de console:
+
+```bash
+java -jar target/codex-rpg-0.1.0-SNAPSHOT.jar --terminal
 ```
 
 ## Funcionalidades
@@ -24,7 +30,7 @@ java -jar target/codex-rpg-0.1.0-SNAPSHOT.jar
 - Salvamento e carregamento pelo menu. A gravação fica em `saves/partida.txt` no diretório de execução.
 - Entrada inválida é rejeitada sem avançar o turno.
 
-O escopo atual mantém uma campanha individual controlada pelo terminal. Cooperativo e interface gráfica ainda precisam de um desenho próprio para encaixar no fluxo atual.
+O jogo continua em campanha individual. A interface gráfica usa Swing e mantém a apresentação em texto e arte ASCII.
 
 ## Classes
 
