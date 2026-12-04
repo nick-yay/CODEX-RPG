@@ -29,4 +29,7 @@ public enum Classe {
     public int getRecursoMaximo() { return recursoMaximo; }
     public int getDanoHabilidade() { return danoHabilidade; }
     public String getHabilidade() { return habilidade; }
+
+    @Override
+    public String toString() { return nome; }
 }

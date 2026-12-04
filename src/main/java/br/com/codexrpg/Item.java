@@ -61,4 +61,7 @@ public enum Item {
         return (restaurarVida > 0 && personagem.getVida() < personagem.getVidaMaxima())
                 || (restaurarRecurso > 0 && personagem.getRecurso() < personagem.getRecursoMaximo());
     }
+
+    @Override
+    public String toString() { return nome; }
 }

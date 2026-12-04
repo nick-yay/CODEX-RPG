@@ -8,6 +8,10 @@ public final class SkillTree {
 
     public record Skill(String id, String nome, String ramo, String descricao,
                         int nivelMinimo, String prerequisito, int custo, int poder, Efeito efeito) {
+        @Override
+        public String toString() {
+            return nome + " — " + ramo + " (nível " + nivelMinimo + ")";
+        }
     }
 
     private static final String[][] NOMES = {
