@@ -34,25 +34,31 @@ public final class InterfaceGrafica {
     private static final Color AMBAR = new Color(236, 190, 112);
     private static final Font FONTE = new Font(Font.MONOSPACED, Font.PLAIN, 14);
 
+    private int tamanhoFonte = 14;
+    private boolean altoContraste;
     private final JFrame janela = new JFrame("CODEX RPG");
     private final JPanel conteudo = new JPanel(new BorderLayout(16, 16));
     private final JPanel barraTopo = new JPanel(new BorderLayout());
     private final JTextArea arte = new JTextArea();
+    private final JTextArea estado = new JTextArea();
+    private final JTextArea objetivo = new JTextArea();
     private final JTextArea registro = new JTextArea();
-    private final JLabel cabecalho = new JLabel("CODEX RPG  /  HORROR CÓSMICO");
+    private final JLabel cabecalho = new JLabel("CODEX RPG  /  " + Historia.TITULO);
     private final JLabel salaLabel = new JLabel("Escolha uma aventura");
-    private final JButton menu = new JButton("☰ MENU");
-    private final JButton avancar = new JButton("Avançar ›");
-    private final JButton atacar = new JButton("Atacar");
-    private final JButton habilidade = new JButton("Habilidade");
-    private final JButton pocao = new JButton("Usar poção");
-    private final JButton skill = new JButton("Skill");
-    private final JButton salvar = new JButton("Salvar e sair");
+    private final JButton menu = botao("Menu");
+    private final JButton avancar = botao("Escolher rota");
+    private final JButton atacar = botao("Atacar");
+    private final JButton habilidade = botao("Habilidade");
+    private final JButton pocao = botao("Usar poção");
+    private final JButton skill = botao("Skill");
+    private final JButton inventario = botao("Inventário");
+    private final JButton arvore = botao("Habilidades");
+    private final JButton salvar = botao("Salvar e sair");
+    private final JButton voltarFim = botao("Voltar ao início");
 
     private Partida partida;
     private Inimigo inimigo;
-    private int tamanhoFonte = 14;
-    private boolean altoContraste;
+    private boolean encerrada;
 
     private InterfaceGrafica() {
         configurarJanela();
@@ -76,7 +82,10 @@ public final class InterfaceGrafica {
         habilidade.addActionListener(evento -> turno("habilidade"));
         pocao.addActionListener(evento -> turno("pocao"));
         skill.addActionListener(evento -> turno("skill"));
+        inventario.addActionListener(evento -> mostrarInventario());
+        arvore.addActionListener(evento -> mostrarArvoreSkills());
         salvar.addActionListener(evento -> salvarPartida());
+        voltarFim.addActionListener(evento -> mostrarInicio());
         cabecalho.setForeground(VERDE);
         cabecalho.setFont(new Font(Font.MONOSPACED, Font.BOLD, 18));
         barraTopo.setOpaque(false);
@@ -89,28 +98,25 @@ public final class InterfaceGrafica {
     }
 
     private void mostrarInicio() {
+        partida = null;
+        inimigo = null;
+        encerrada = false;
         limparConteudo();
         menu.setEnabled(false);
         JPanel inicio = new JPanel(new BorderLayout(16, 16));
         inicio.setOpaque(false);
-        JTextArea titulo = areaTexto();
-        titulo.setForeground(VERDE);
-        titulo.setFont(new Font(Font.MONOSPACED, Font.BOLD, 19));
-        titulo.setText("""
-                +----------------------------------+
-                |          CODEX RPG              |
-                |      HORROR COSMICO             |
-                +----------------------------------+
+        JTextArea prologo = areaComTexto("""
+                                .     *      .
+                          .       .-====-.       .
+                           ~~~~~(   O    )~~~~~
+                        ~~~~~~~__'======='__~~~~~~~
+                              /   |  [] |   \\
+                             /____|_____|____\\
 
-                    /--/           .-.
-                   /  /     [*]   (o.o)
-                  /---/    / | |    |=|
-                    ||    /  /    __|__
-
-                [ UMA AVENTURA EM ASCII ]
-                """);
-        titulo.setBorder(BorderFactory.createEmptyBorder(35, 20, 35, 20));
-        inicio.add(titulo, BorderLayout.CENTER);
+                """ + Historia.PROLOGO);
+        prologo.setLineWrap(true);
+        prologo.setWrapStyleWord(true);
+        inicio.add(new JScrollPane(prologo), BorderLayout.CENTER);
 
         JPanel botoes = new JPanel(new GridLayout(3, 1, 0, 10));
         botoes.setOpaque(false);
@@ -161,7 +167,7 @@ public final class InterfaceGrafica {
 
         JPanel acoes = new JPanel(new GridLayout(1, 2, 10, 0));
         acoes.setOpaque(false);
-        JButton comecar = botao("Entrar na masmorra");
+        JButton comecar = botao("Entrar em Salmoura");
         JButton voltar = botao("Voltar");
         comecar.addActionListener(evento -> {
             Classe escolhida = (Classe) classes.getSelectedItem();
@@ -187,15 +193,18 @@ public final class InterfaceGrafica {
         construirTelaJogo();
         Sala sala = partida.getSala();
         inimigo = null;
+        Historia.Cena cena = Historia.cena(sala);
+        escrever("\n" + sala.getNome() + "\n" + cena.chegada() + "\n");
         if (sala.temInimigo() && !partida.isSalaConcluida()) {
-            inimigo = Inimigo.daSala(sala);
-            escrever("\n" + inimigo.getNome() + " aparece. Vida " + inimigo.getVida() + ".\n");
+            inimigo = Inimigo.daSala(sala, partida.getDecisaoFarol());
             partida.getPersonagem().prepararCombate();
         } else if (!sala.temInimigo() && !partida.isSalaConcluida()) {
             eventoDescanso(sala);
         } else if (sala == Sala.BOSS && partida.isSalaConcluida()) {
-            escrever("A criatura caiu. A região está livre.\n");
             encerrarAventura(true);
+        }
+        if (sala == Sala.FAROL && partida.getDecisaoFarol() != null) {
+            escrever(partida.getDecisaoFarol().relato + "\n");
         }
         atualizarTela();
     }
@@ -210,7 +219,12 @@ public final class InterfaceGrafica {
         arte.setFont(fonteAtual());
         arte.setEditable(false);
         arte.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-        lateral.setPreferredSize(new Dimension(380, 520));
+        lateral.setPreferredSize(new Dimension(372, 520));
+        estado.setEditable(false);
+        estado.setLineWrap(true);
+        estado.setWrapStyleWord(true);
+        estado.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
+        lateral.add(estado, BorderLayout.NORTH);
         JScrollPane arteComRolagem = new JScrollPane(arte);
         arteComRolagem.setBorder(BorderFactory.createLineBorder(new Color(64, 107, 81)));
         lateral.add(arteComRolagem, BorderLayout.CENTER);
@@ -220,7 +234,16 @@ public final class InterfaceGrafica {
         centro.setOpaque(false);
         salaLabel.setForeground(VERDE);
         salaLabel.setFont(new Font(Font.MONOSPACED, Font.BOLD, tamanhoFonte + 2));
-        centro.add(salaLabel, BorderLayout.NORTH);
+        JPanel contexto = new JPanel(new BorderLayout(0, 6));
+        contexto.setOpaque(false);
+        objetivo.setEditable(false);
+        objetivo.setLineWrap(true);
+        objetivo.setWrapStyleWord(true);
+        objetivo.setRows(3);
+        objetivo.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+        contexto.add(salaLabel, BorderLayout.NORTH);
+        contexto.add(objetivo, BorderLayout.CENTER);
+        centro.add(contexto, BorderLayout.NORTH);
         registro.setForeground(VERDE);
         registro.setBackground(PAINEL);
         registro.setFont(fonteAtual());
@@ -232,31 +255,29 @@ public final class InterfaceGrafica {
 
         JPanel acoes = new JPanel(new GridLayout(2, 4, 8, 8));
         acoes.setOpaque(false);
-        JButton inventario = botao("Inventário");
-        JButton arvore = botao("Árvore de skills");
-        JButton equipamento = botao("Equipar item");
-        salvar.setFont(FONTE);
-        salvar.setForeground(VERDE);
-        salvar.setBackground(PAINEL);
-        inventario.addActionListener(evento -> mostrarInventario());
-        equipamento.addActionListener(evento -> equiparItem());
-        arvore.addActionListener(evento -> mostrarArvoreSkills());
+        JButton diario = botao("Diário");
+        diario.addActionListener(evento -> mostrarDiario());
         acoes.add(atacar);
         acoes.add(habilidade);
         acoes.add(pocao);
         acoes.add(skill);
         acoes.add(inventario);
         acoes.add(arvore);
-        acoes.add(equipamento);
+        acoes.add(diario);
         acoes.add(avancar);
         centro.add(acoes, BorderLayout.SOUTH);
         principal.add(centro, BorderLayout.CENTER);
-        principal.add(salvar, BorderLayout.SOUTH);
+        JPanel rodape = new JPanel(new BorderLayout());
+        rodape.setOpaque(false);
+        rodape.add(salvar, BorderLayout.WEST);
+        rodape.add(voltarFim, BorderLayout.EAST);
+        principal.add(rodape, BorderLayout.SOUTH);
         conteudo.add(principal, BorderLayout.CENTER);
+        aplicarConfiguracoes();
     }
 
     private void turno(String acao) {
-        if (inimigo == null || !inimigo.estaVivo()) return;
+        if (encerrada || inimigo == null || !inimigo.estaVivo()) return;
         Personagem jogador = partida.getPersonagem();
         boolean concluiuTurno = true;
         switch (acao) {
@@ -278,7 +299,6 @@ public final class InterfaceGrafica {
             turnoInimigo();
         }
         if (!jogador.estaVivo()) {
-            escrever("Você caiu na masmorra. A aventura terminou.\n");
             encerrarAventura(false);
         } else if (!inimigo.estaVivo()) {
             vencerCombate();
@@ -326,9 +346,9 @@ public final class InterfaceGrafica {
             jogador.adicionarItem(inimigo.getItem());
             escrever("Encontrado: " + inimigo.getItem().getNome() + ".\n");
         }
-        partida.concluirSala();
+        concluirCena();
         inimigo = null;
-        if (partida.getSalaAtual() == Sala.BOSS.ordinal()) {
+        if (partida.getSala() == Sala.BOSS) {
             encerrarAventura(true);
         }
     }
@@ -337,21 +357,21 @@ public final class InterfaceGrafica {
         Personagem jogador = partida.getPersonagem();
         jogador.descansar();
         if (sala == Sala.ABRIGO) jogador.adicionarItem(Item.POCAO);
-        partida.concluirSala();
-        String relato = switch (sala) {
-            case PORTAO -> "A maré recua. Você se prepara para seguir o sinal.";
-            case ABRIGO -> "O abrigo do faroleiro ainda guarda suprimentos.";
-            case FAROL -> "A chama reacendida afasta a névoa por alguns instantes.";
-            default -> "O local está quieto o bastante para recuperar forças.";
-        };
-        escrever(relato + " Vida e foco recuperados.\n");
+        escrever("Vida e foco recuperados.\n");
         if (sala == Sala.ABRIGO) escrever("Uma poção de cura estava escondida no abrigo.\n");
+        concluirCena();
+    }
+
+    private void concluirCena() {
+        partida.concluirSala();
+        Historia.Cena cena = Historia.cena(partida.getSala());
+        escrever("\nPista — " + cena.pista() + "\n" + cena.descoberta() + "\n");
     }
 
     private void avancarSala() {
-        if (!partida.isSalaConcluida()) return;
-        if (partida.getSala() == Sala.BOSS) {
-            encerrarAventura(true);
+        if (encerrada || !partida.isSalaConcluida()) return;
+        if (partida.precisaResolverFarol()) {
+            decidirFarol();
             return;
         }
         List<Sala> destinos = partida.getProximasSalas();
@@ -365,13 +385,34 @@ public final class InterfaceGrafica {
         abrirSala();
     }
 
+    private void decidirFarol() {
+        Historia.DecisaoFarol[] opcoes = Historia.DecisaoFarol.values();
+        JTextArea mensagem = areaComTexto("O vidro ainda responde ao sinal.\n\n" + opcoes[0] + "\n" + opcoes[1]);
+        mensagem.setLineWrap(true);
+        mensagem.setWrapStyleWord(true);
+        mensagem.setPreferredSize(new Dimension(540, 8 * mensagem.getFontMetrics(fonteAtual()).getHeight()));
+        Object[] botoes = {opcoes[0].acao, opcoes[1].acao, "Voltar"};
+        int escolha = JOptionPane.showOptionDialog(janela, mensagem, "A decisão do farol",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, botoes, botoes[2]);
+        if (escolha >= 0 && escolha < opcoes.length && partida.resolverFarol(opcoes[escolha])) {
+            escrever("\n" + opcoes[escolha].relato + "\n");
+            atualizarTela();
+        }
+    }
+
     private void atualizarTela() {
         if (partida == null) return;
         Personagem jogador = partida.getPersonagem();
         Sala sala = partida.getSala();
-        salaLabel.setText(sala.getNome() + "  /  " + sala.getDescricao());
-        arte.setText(arteSala(partida) + "\n"
-                + jogador.getNome() + "  Nv." + jogador.getNivel() + "\n"
+        salaLabel.setText(sala.getNome());
+        objetivo.setText(encerrada ? (jogador.estaVivo() ? "Epílogo" : "Derrota")
+                : "Missão " + Historia.capitulo(partida) + "\n" + Historia.objetivo(partida));
+        String desenho = arteSala(sala);
+        if (!desenho.equals(arte.getText())) {
+            arte.setText(desenho);
+            arte.setCaretPosition(0);
+        }
+        estado.setText(jogador.getNome() + "  Nv." + jogador.getNivel() + "\n"
                 + "VIDA  " + barra(jogador.getVida(), jogador.getVidaMaxima()) + " "
                 + jogador.getVida() + "/" + jogador.getVidaMaxima() + "\n"
                 + "FOCO  " + barra(jogador.getRecurso(), jogador.getRecursoMaximo()) + " "
@@ -381,15 +422,30 @@ public final class InterfaceGrafica {
                 + (jogador.getTurnosBonusDano() > 0 ? "\nFORÇA +" + jogador.getBonusDanoTemporario()
                 + " / " + jogador.getTurnosBonusDano() + " turnos" : "")
                 + (jogador.getTurnosBonusDefesa() > 0 ? "\nGUARDA +" + jogador.getBonusDefesaTemporario()
-                + " / " + jogador.getTurnosBonusDefesa() + " turnos" : ""));
-        boolean emCombate = inimigo != null && inimigo.estaVivo();
-        salvar.setEnabled(!emCombate);
+                + " / " + jogador.getTurnosBonusDefesa() + " turnos" : "")
+                + estadoInimigo());
+        boolean emCombate = !encerrada && inimigo != null && inimigo.estaVivo();
+        salvar.setVisible(!encerrada);
+        salvar.setEnabled(!emCombate && !encerrada);
+        voltarFim.setVisible(encerrada);
         atacar.setEnabled(emCombate);
         habilidade.setEnabled(emCombate);
         pocao.setEnabled(emCombate);
         skill.setEnabled(emCombate && !jogador.getSkillsDesbloqueadas().isEmpty());
-        avancar.setEnabled(partida.isSalaConcluida() && sala != Sala.BOSS);
+        inventario.setEnabled(!encerrada);
+        arvore.setEnabled(!encerrada);
+        avancar.setText(partida.precisaResolverFarol() ? "Decidir no farol" : "Escolher rota");
+        avancar.setEnabled(!encerrada && partida.isSalaConcluida() && sala != Sala.BOSS);
         menu.setEnabled(true);
+        conteudo.revalidate();
+        conteudo.repaint();
+    }
+
+    private String estadoInimigo() {
+        if (inimigo == null) return "";
+        return "\n\n" + inimigo.getNome() + "\nVIDA  " + barra(inimigo.getVida(), inimigo.getVidaMaxima())
+                + " " + inimigo.getVida() + "/" + inimigo.getVidaMaxima()
+                + (!encerrada && inimigo.preparaPulso() ? "\nPróximo golpe: pulso do Olho" : "");
     }
 
     private void mostrarInventario() {
@@ -411,14 +467,19 @@ public final class InterfaceGrafica {
     private void abrirMenu() {
         JPopupMenu opcoes = new JPopupMenu();
         JMenuItem mapa = new JMenuItem("Mapa e missões");
+        JMenuItem diario = new JMenuItem("Diário");
         JMenuItem inventario = new JMenuItem("Inventário");
         JMenuItem habilidades = new JMenuItem("Habilidades");
         JMenuItem configuracoes = new JMenuItem("Configurações");
         mapa.addActionListener(evento -> mostrarMapa());
+        diario.addActionListener(evento -> mostrarDiario());
         inventario.addActionListener(evento -> mostrarInventario());
         habilidades.addActionListener(evento -> mostrarArvoreSkills());
         configuracoes.addActionListener(evento -> mostrarConfiguracoes());
         opcoes.add(mapa);
+        opcoes.add(diario);
+        inventario.setEnabled(!encerrada);
+        habilidades.setEnabled(!encerrada);
         opcoes.add(inventario);
         opcoes.add(habilidades);
         opcoes.addSeparator();
@@ -429,28 +490,36 @@ public final class InterfaceGrafica {
     private void mostrarMapa() {
         StringBuilder texto = new StringBuilder("MAPA DE MISSÕES\n\n")
                 .append(Sala.mapaAscii(partida.getCaminho())).append("\n\n");
-        for (Sala sala : partida.getCaminho()) {
-            texto.append("[x] ").append(sala.getNome()).append(" — ").append(sala.getDescricao()).append('\n');
-        }
-        texto.append("\nLocal atual: ").append(partida.getSala().getNome());
-        texto.append("\n\nPróximas rotas\n");
+        texto.append("Missão ").append(Historia.capitulo(partida)).append('\n')
+                .append(Historia.objetivo(partida)).append("\n\n");
+        if (!partida.getProximasSalas().isEmpty()) texto.append("Próximas rotas\n");
         for (Sala destino : partida.getProximasSalas()) {
             texto.append("[ ] ").append(destino.getNome()).append(" — ").append(destino.getDescricao()).append('\n');
         }
-        JOptionPane.showMessageDialog(janela, new JScrollPane(areaComTexto(texto.toString())),
-                "Mapa e missões", JOptionPane.INFORMATION_MESSAGE);
-        if (!partida.isSalaConcluida() || partida.getProximasSalas().isEmpty()) return;
-        List<Sala> destinos = partida.getProximasSalas();
-        Sala destino = destinos.getFirst();
-        if (destinos.size() > 1) {
-            destino = (Sala) JOptionPane.showInputDialog(janela, "Escolha um destino", "Seguir rota",
-                    JOptionPane.PLAIN_MESSAGE, null, destinos.toArray(), destinos.getFirst());
-        } else {
-            int seguir = JOptionPane.showConfirmDialog(janela, "Seguir para " + destino.getNome() + "?",
-                    "Mapa", JOptionPane.YES_NO_OPTION);
-            if (seguir != JOptionPane.YES_OPTION) return;
+        JScrollPane painel = painelDeLeitura(texto.toString(), false);
+        if (encerrada || !partida.isSalaConcluida() || partida.getProximasSalas().isEmpty()) {
+            JOptionPane.showMessageDialog(janela, painel, "Mapa e missões", JOptionPane.PLAIN_MESSAGE);
+            return;
         }
-        if (destino != null && partida.avancar(destino)) abrirSala();
+        String acao = partida.precisaResolverFarol() ? "Decidir no farol" : "Escolher rota";
+        Object[] opcoes = {acao, "Fechar"};
+        int escolha = JOptionPane.showOptionDialog(janela, painel, "Mapa e missões",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, opcoes, opcoes[1]);
+        if (escolha == 0) avancarSala();
+    }
+
+    private void mostrarDiario() {
+        JOptionPane.showMessageDialog(janela, painelDeLeitura(Historia.diario(partida), true),
+                "Diário da investigação", JOptionPane.PLAIN_MESSAGE);
+    }
+
+    private JScrollPane painelDeLeitura(String texto, boolean quebrarLinhas) {
+        JTextArea area = areaComTexto(texto);
+        area.setLineWrap(quebrarLinhas);
+        area.setWrapStyleWord(quebrarLinhas);
+        JScrollPane painel = new JScrollPane(area);
+        painel.setPreferredSize(new Dimension(680, 430));
+        return painel;
     }
 
     private void mostrarConfiguracoes() {
@@ -532,9 +601,11 @@ public final class InterfaceGrafica {
     private void turnoInimigo() {
         if (inimigo == null || !inimigo.estaVivo()) return;
         Personagem jogador = partida.getPersonagem();
-        int dano = jogador.defender(inimigo.getDano());
+        boolean pulso = inimigo.preparaPulso();
+        int dano = jogador.defender(inimigo.atacar());
         jogador.receberDano(dano);
-        escrever(inimigo.getNome() + " ataca e causa " + dano + " de dano.\n");
+        String ataque = pulso ? "O pulso do Olho" : inimigo.getNome();
+        escrever(ataque + " causa " + dano + " de dano.\n");
     }
 
     private void mostrarArvoreSkills() {
@@ -628,7 +699,7 @@ public final class InterfaceGrafica {
     private void carregarPartida() {
         try {
             partida = Partida.carregar(ARQUIVO_PARTIDA);
-            menu.setEnabled(true);
+            registro.setText("");
             abrirSala();
         } catch (IOException | IllegalArgumentException erro) {
             JOptionPane.showMessageDialog(janela, "Não foi possível carregar: " + erro.getMessage(),
@@ -637,34 +708,12 @@ public final class InterfaceGrafica {
     }
 
     private void encerrarAventura(boolean venceu) {
-        try {
-            Files.deleteIfExists(ARQUIVO_PARTIDA);
-        } catch (IOException ignored) {
-            // O resultado da campanha continua válido mesmo se a limpeza falhar.
-        }
-        if (venceu) escrever("\nA masmorra foi vencida. A região está livre!\n");
-        atacar.setEnabled(false);
-        habilidade.setEnabled(false);
-        pocao.setEnabled(false);
-        skill.setEnabled(false);
-        avancar.setEnabled(false);
-        menu.setEnabled(false);
-        JButton voltar = botao("Voltar ao início");
-        voltar.addActionListener(evento -> mostrarInicio());
-        JPanel rodape = new JPanel(new BorderLayout());
-        rodape.setOpaque(false);
-        rodape.add(voltar, BorderLayout.EAST);
-        conteudo.add(rodape, BorderLayout.SOUTH);
-        conteudo.revalidate();
+        encerrada = true;
+        escrever("\n" + (venceu ? "EPÍLOGO" : "DERROTA") + "\n" + Historia.desfecho(partida, venceu) + "\n");
     }
 
-    private String arteSala(Partida partida) {
-        Sala sala = partida.getSala();
-        String asciiInimigo = inimigo == null ? "" : "\n\n" + inimigo.getArte();
-        return sala.getArte() + asciiInimigo + "\n\nMAPA\n" + Sala.mapaAscii(partida.getCaminho()) + "\n\nROTA\n"
-                + partida.getCaminho().stream().map(Sala::getNome).collect(java.util.stream.Collectors.joining(" > "))
-                + "\n\nSAÍDAS\n" + sala.getProximas().stream().map(Sala::getNome)
-                .collect(java.util.stream.Collectors.joining(" / "));
+    private String arteSala(Sala sala) {
+        return inimigo == null ? sala.getArte() : sala.getArte() + "\n\n" + inimigo.getArte();
     }
 
     private String barra(int valor, int maximo) {

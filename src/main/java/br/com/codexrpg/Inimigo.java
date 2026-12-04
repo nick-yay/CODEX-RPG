@@ -1,20 +1,25 @@
 package br.com.codexrpg;
 
 public final class Inimigo {
+    private static final int BONUS_PULSO = 6;
     private final String nome;
     private final String arte;
     private final int dano;
+    private final int vidaMaxima;
     private final int experiencia;
     private final int pontosSkill;
     private final int ouro;
     private final Item item;
     private int vida;
+    private int intervaloPulso;
+    private int ataques;
 
     private Inimigo(String nome, String arte, int vida, int dano, int experiencia,
                     int pontosSkill, int ouro, Item item) {
         this.nome = nome;
         this.arte = arte;
         this.vida = vida;
+        this.vidaMaxima = vida;
         this.dano = dano;
         this.experiencia = experiencia;
         this.pontosSkill = pontosSkill;
@@ -23,6 +28,10 @@ public final class Inimigo {
     }
 
     public static Inimigo daSala(Sala sala) {
+        return daSala(sala, null);
+    }
+
+    static Inimigo daSala(Sala sala, Historia.DecisaoFarol decisao) {
         return switch (sala) {
             case MARCA -> new Inimigo("Cantora do Lodo", """
                     ~~~~~~  .  ~~~~~~
@@ -107,7 +116,9 @@ public final class Inimigo {
              '.   '-.             .-'   .'
                '-.   '---._____.---'  .-'
                   '---.___________.---'
-                    """, 170, 19, 500, 4, 60, Item.ELIXIR);
+                    """, decisao == Historia.DecisaoFarol.PARTIR ? 135 : 170,
+                    decisao == Historia.DecisaoFarol.INVERTER ? 14 : 19, 500, 4, 60, Item.ELIXIR)
+                    .comPulso(3);
             default -> throw new IllegalArgumentException("Esta sala não tem inimigos.");
         };
     }
@@ -115,6 +126,7 @@ public final class Inimigo {
     public String getNome() { return nome; }
     public String getArte() { return arte; }
     public int getVida() { return vida; }
+    public int getVidaMaxima() { return vidaMaxima; }
     public int getDano() { return dano; }
     public int getExperiencia() { return experiencia; }
     public int getPontosSkill() { return pontosSkill; }
@@ -122,4 +134,19 @@ public final class Inimigo {
     public Item getItem() { return item; }
     public boolean estaVivo() { return vida > 0; }
     public void receberDano(int dano) { vida = Math.max(0, vida - dano); }
+
+    private Inimigo comPulso(int intervalo) {
+        intervaloPulso = intervalo;
+        return this;
+    }
+
+    public boolean preparaPulso() {
+        return intervaloPulso > 0 && (ataques + 1) % intervaloPulso == 0;
+    }
+
+    public int atacar() {
+        int danoDoGolpe = preparaPulso() ? dano + BONUS_PULSO : dano;
+        ataques++;
+        return danoDoGolpe;
+    }
 }

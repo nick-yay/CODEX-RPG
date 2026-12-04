@@ -3,7 +3,7 @@ package br.com.codexrpg;
 import java.util.List;
 
 public enum Sala {
-    PORTAO("Costa sem estrelas", "MISSÃO I — Sinal sob a maré. Um chamado pulsa nas pedras.", false,
+    PORTAO("Costa sem estrelas", "Um chamado pulsa nas pedras de Salmoura.", false,
             "        .     *       .\n   ~~~~~~~\\___/~~~~~~~\n        __|  ?  |__\n       /  |_____|  \\", List.of("MARCA", "BRUMA")),
     MARCA("Praia das marcas", "O lodo escreve símbolos que continuam se movendo.", true,
             "      .  *  .\n   ______________\n  /  o  o  o   o  \\\n /____ondas________\\", List.of("OSSUARIO")),
@@ -19,9 +19,9 @@ public enum Sala {
             "   ~~~~~~~ ~~~~~~~\n   | [] |   | [] |\n   |____|   |____|\n       o      o", List.of("FAROL")),
     ARQUIVO("Arquivo submerso", "Páginas molhadas sussurram o nome de quem as lê.", true,
             "   [###]  [###]\n   [###]  [###]\n   ~~~~~~~~~~~~~\n      (texto)", List.of("FAROL")),
-    FAROL("Farol apagado", "MISSÃO II — A chama ausente. Reacenda o farol sem olhar para cima.", false,
+    FAROL("Farol apagado", "O facho alcança a cratera, embora a chama esteja apagada.", false,
             "         .\n        /|\\\n       / | \\\n      /__|__\\\n         |", List.of("CRATERA")),
-    CRATERA("Cratera do céu", "MISSÃO III — O olho acima. A gravidade aponta para as estrelas.", true,
+    CRATERA("Cratera do céu", "A gravidade aponta para as estrelas.", true,
             "       *   .   *\n     .   \\ | /   .\n   ------( O )------\n      .  / | \\  .", List.of("VESTIBULO")),
     VESTIBULO("Vestíbulo impossível", "A distância até a porta muda quando você pisca.", true,
             "   +----------------+\n   |  +----------+  |\n   |  |    ?     |  |\n   +--+----------+--+", List.of("BOSS")),
@@ -47,6 +47,11 @@ public enum Sala {
     public boolean temInimigo() { return inimigo; }
     public String getArte() { return arte; }
     public List<Sala> getProximas() { return destinos.stream().map(Sala::valueOf).toList(); }
+
+    @Override
+    public String toString() {
+        return nome;
+    }
 
     public static String mapaAscii(List<Sala> caminho) {
         StringBuilder mapa = new StringBuilder();

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 public final class Jogo {
@@ -21,15 +22,19 @@ public final class Jogo {
 
     public void iniciar() {
         mostrarAbertura();
-        boolean executando = true;
-        while (executando && entrada.hasNextLine()) {
-            System.out.println("\n1. Nova aventura\n2. Carregar aventura\n3. Sair");
-            switch (lerOpcao()) {
-                case "1" -> jogar(criarPartida());
-                case "2" -> carregarPartida();
-                case "3" -> executando = false;
-                default -> System.out.println("Escolha 1, 2 ou 3.");
+        try {
+            boolean executando = true;
+            while (executando) {
+                System.out.println("\n1. Nova aventura\n2. Carregar aventura\n3. Sair");
+                switch (lerOpcao()) {
+                    case "1" -> jogar(criarPartida());
+                    case "2" -> carregarPartida();
+                    case "3" -> executando = false;
+                    default -> System.out.println("Escolha 1, 2 ou 3.");
+                }
             }
+        } catch (NoSuchElementException fimDaEntrada) {
+            // O terminal recebeu EOF.
         }
         System.out.println("Até a próxima aventura!");
     }
@@ -42,7 +47,7 @@ public final class Jogo {
         System.out.println("     ~~~~~~~~\\___/~~~~~~~~          ");
         System.out.println("          __|  O  |__                ");
         System.out.println("       .-'  |_____|  '-.             ");
-        System.out.println("Um sinal atravessa a maré e o céu.");
+        System.out.println(Historia.TITULO);
     }
 
     private Partida criarPartida() {
@@ -61,6 +66,7 @@ public final class Jogo {
         }
         Personagem personagem = new Personagem(nome, classe);
         System.out.printf("\n%s, %s, inicia a jornada com uma poção de cura.%n", nome, classe.getNome());
+        System.out.println("\n" + Historia.PROLOGO);
         return new Partida(personagem);
     }
 
@@ -73,37 +79,60 @@ public final class Jogo {
     }
 
     private void jogar(Partida partida) {
-        boolean continuar = true;
-        while (continuar && entrada.hasNextLine()) {
-            desenharMapa(partida);
+        while (true) {
             Sala sala = partida.getSala();
             if (mostrarAscii) System.out.println(sala.getArte());
-            System.out.printf("\n%s — %s%n", sala.getNome(), sala.getDescricao());
+            Historia.Cena cena = Historia.cena(sala);
+            System.out.printf("\nMissão %s%n%s%n%s%n", Historia.capitulo(partida), sala.getNome(), cena.chegada());
             if (!partida.isSalaConcluida()) {
                 if (sala.temInimigo()) {
-                    if (!combater(partida, Inimigo.daSala(sala))) {
+                    System.out.println("Objetivo — " + Historia.objetivo(partida));
+                    if (!combater(partida, Inimigo.daSala(sala, partida.getDecisaoFarol()))) {
                         return;
                     }
                 } else {
                     eventoDescanso(partida);
                 }
                 partida.concluirSala();
+                System.out.printf("%nPista — %s%n%s%n", cena.pista(), cena.descoberta());
             }
 
             if (sala == Sala.BOSS) {
-                System.out.println("\nVocê venceu a aventura e libertou a região!");
-                apagarSalvamento();
+                System.out.println("\nEPÍLOGO\n" + Historia.desfecho(partida, true));
                 return;
             }
-
-            System.out.println("\n1. Abrir menu  2. Ver mapa e escolher rota");
-            switch (lerOpcao()) {
-                case "1" -> {
-                    if (menuAventura(partida)) continuar = false;
-                }
-                case "2" -> escolherProximaSala(partida);
-                default -> System.out.println("Escolha 1 ou 2.");
+            if (sala == Sala.FAROL && partida.getDecisaoFarol() != null) {
+                System.out.println(partida.getDecisaoFarol().relato);
             }
+
+            while (sala == partida.getSala()) {
+                System.out.println("\nObjetivo — " + Historia.objetivo(partida));
+                String acao = partida.precisaResolverFarol() ? "Decidir o destino da lente" : "Escolher rota";
+                System.out.println("1. Abrir menu  2. " + acao + "  3. Diário");
+                switch (lerOpcao()) {
+                    case "1" -> {
+                        if (menuAventura(partida)) return;
+                    }
+                    case "2" -> {
+                        if (partida.precisaResolverFarol()) decidirFarol(partida);
+                        else escolherProximaSala(partida);
+                    }
+                    case "3" -> System.out.println("\n" + Historia.diario(partida));
+                    default -> System.out.println("Escolha 1, 2 ou 3.");
+                }
+            }
+        }
+    }
+
+    private void decidirFarol(Partida partida) {
+        Historia.DecisaoFarol[] opcoes = Historia.DecisaoFarol.values();
+        System.out.println("\n0. Voltar");
+        for (int indice = 0; indice < opcoes.length; indice++) {
+            System.out.printf("%d. %s%n", indice + 1, opcoes[indice]);
+        }
+        int escolha = lerNumero(0, opcoes.length);
+        if (escolha > 0 && partida.resolverFarol(opcoes[escolha - 1])) {
+            System.out.println(opcoes[escolha - 1].relato);
         }
     }
 
@@ -120,25 +149,21 @@ public final class Jogo {
     }
 
     private boolean menuAventura(Partida partida) {
-        boolean aberto = true;
-        boolean salvou = false;
-        while (aberto && entrada.hasNextLine()) {
-            System.out.println("\nMENU DA AVENTURA\n1. Configurações\n2. Mapa\n3. Inventário\n4. Habilidades\n5. Salvar e voltar ao início\n0. Fechar menu");
+        while (true) {
+            System.out.println("\nMENU DA AVENTURA\n1. Configurações\n2. Mapa\n3. Inventário\n4. Habilidades\n5. Salvar e voltar ao início\n6. Diário\n0. Fechar menu");
             switch (lerOpcao()) {
                 case "1" -> menuConfiguracoes();
                 case "2" -> desenharMapa(partida);
                 case "3" -> menuInventario(partida.getPersonagem());
                 case "4" -> menuSkills(partida.getPersonagem());
                 case "5" -> {
-                    salvar(partida);
-                    salvou = true;
-                    aberto = false;
+                    if (salvar(partida)) return true;
                 }
-                case "0" -> aberto = false;
+                case "6" -> System.out.println("\n" + Historia.diario(partida));
+                case "0" -> { return false; }
                 default -> System.out.println("Opção inválida.");
             }
         }
-        return salvou;
     }
 
     private void menuConfiguracoes() {
@@ -158,8 +183,9 @@ public final class Jogo {
         for (int i = 0; i < destinos.size(); i++) {
             System.out.printf("%d. %s — %s%n", i + 1, destinos.get(i).getNome(), destinos.get(i).getDescricao());
         }
-        int escolha = lerNumero(1, destinos.size());
-        partida.avancar(destinos.get(escolha - 1));
+        System.out.println("0. Voltar");
+        int escolha = lerNumero(0, destinos.size());
+        if (escolha > 0) partida.avancar(destinos.get(escolha - 1));
     }
 
     private boolean combater(Partida partida, Inimigo inimigo) {
@@ -167,11 +193,12 @@ public final class Jogo {
         jogador.prepararCombate();
         if (mostrarAscii) System.out.println(inimigo.getArte());
         System.out.printf("%n%s aparece! Vida: %d%n", inimigo.getNome(), inimigo.getVida());
-        while (jogador.estaVivo() && inimigo.estaVivo() && entrada.hasNextLine()) {
+        while (jogador.estaVivo() && inimigo.estaVivo()) {
             System.out.printf("\nSua vida %d/%d | %s %d/%d | %s vida %d%n",
                     jogador.getVida(), jogador.getVidaMaxima(), jogador.getClasse().getNome(),
                     jogador.getRecurso(), jogador.getRecursoMaximo(), inimigo.getNome(), inimigo.getVida());
-            System.out.println("1. Atacar  2. Habilidade da classe  3. Consumível  4. Ver equipamento  5. Skill desbloqueada");
+            if (inimigo.preparaPulso()) System.out.println("O próximo golpe será um pulso do Olho.");
+            System.out.println("1. Atacar  2. Habilidade da classe  3. Consumível  4. Ver equipamento  5. Skill desbloqueada  6. Diário");
             switch (lerOpcao()) {
                 case "1" -> {
                     int dano = jogador.atacar();
@@ -186,9 +213,16 @@ public final class Jogo {
                 case "3" -> {
                     if (!menuConsumiveis(jogador)) continue;
                 }
-                case "4" -> mostrarEquipamento(jogador);
+                case "4" -> {
+                    mostrarEquipamento(jogador);
+                    continue;
+                }
                 case "5" -> {
                     if (!usarSkill(jogador, inimigo)) continue;
+                }
+                case "6" -> {
+                    System.out.println("\n" + Historia.diario(partida));
+                    continue;
                 }
                 default -> {
                     System.out.println("Escolha uma ação válida.");
@@ -196,15 +230,14 @@ public final class Jogo {
                 }
             }
             if (inimigo.estaVivo()) {
-                int dano = jogador.defender(inimigo.getDano());
+                boolean pulso = inimigo.preparaPulso();
+                int dano = jogador.defender(inimigo.atacar());
                 jogador.receberDano(dano);
-                System.out.printf("%s causa %d de dano.%n", inimigo.getNome(), dano);
+                System.out.printf("%s causa %d de dano.%n", pulso ? "O pulso do Olho" : inimigo.getNome(), dano);
             }
         }
-        if (inimigo.estaVivo() && jogador.estaVivo()) return false;
         if (!jogador.estaVivo()) {
-            System.out.println("\nVocê foi derrotado. A aventura terminou.");
-            apagarSalvamento();
+            System.out.println("\nDERROTA\n" + Historia.desfecho(partida, false));
             return false;
         }
 
@@ -314,7 +347,7 @@ public final class Jogo {
         switch (partida.getSala()) {
             case PORTAO -> System.out.println("A maré recua. Você se prepara para seguir o sinal.");
             case ABRIGO -> System.out.println("O abrigo do faroleiro ainda guarda suprimentos.");
-            case FAROL -> System.out.println("A chama reacendida afasta a névoa por alguns instantes.");
+            case FAROL -> System.out.println("A escada do farol oferece uma pausa antes da decisão.");
             default -> System.out.println("O local está quieto o bastante para recuperar forças.");
         }
         if (partida.getSala() == Sala.ABRIGO) {
@@ -398,30 +431,24 @@ public final class Jogo {
         System.out.println("Armadura: " + (armadura == null ? "nenhuma" : armadura.getNome()));
     }
 
-    private void salvar(Partida partida) {
+    private boolean salvar(Partida partida) {
         try {
             Files.createDirectories(ARQUIVO_PARTIDA.getParent());
             partida.salvar(ARQUIVO_PARTIDA);
             System.out.println("Partida salva em " + ARQUIVO_PARTIDA + ".");
+            return true;
         } catch (IOException erro) {
             System.out.println("Não foi possível salvar: " + erro.getMessage());
-        }
-    }
-
-    private void apagarSalvamento() {
-        try {
-            Files.deleteIfExists(ARQUIVO_PARTIDA);
-        } catch (IOException erro) {
-            System.out.println("Não foi possível remover o salvamento antigo: " + erro.getMessage());
+            return false;
         }
     }
 
     private String lerOpcao() {
-        return entrada.hasNextLine() ? entrada.nextLine().trim() : "3";
+        return entrada.nextLine().trim();
     }
 
     private int lerNumero(int minimo, int maximo) {
-        while (entrada.hasNextLine()) {
+        while (true) {
             try {
                 int numero = Integer.parseInt(lerOpcao());
                 if (numero >= minimo && numero <= maximo) {
@@ -432,6 +459,5 @@ public final class Jogo {
             }
             System.out.printf("Digite um número entre %d e %d.%n", minimo, maximo);
         }
-        return minimo;
     }
 }

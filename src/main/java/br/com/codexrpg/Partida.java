@@ -16,6 +16,7 @@ public final class Partida {
     private final Personagem personagem;
     private final List<Sala> caminho = new ArrayList<>();
     private boolean salaConcluida;
+    private Historia.DecisaoFarol decisaoFarol;
 
     public Partida(Personagem personagem) {
         this.personagem = personagem;
@@ -29,6 +30,18 @@ public final class Partida {
     public List<Sala> getProximasSalas() { return getSala().getProximas(); }
     public boolean isSalaConcluida() { return salaConcluida; }
 
+    Historia.DecisaoFarol getDecisaoFarol() { return decisaoFarol; }
+
+    boolean precisaResolverFarol() {
+        return getSala() == Sala.FAROL && decisaoFarol == null;
+    }
+
+    boolean resolverFarol(Historia.DecisaoFarol decisao) {
+        if (decisao == null || !salaConcluida || !precisaResolverFarol()) return false;
+        decisaoFarol = decisao;
+        return true;
+    }
+
     public void concluirSala() { salaConcluida = true; }
 
     public void avancar() {
@@ -38,7 +51,7 @@ public final class Partida {
     }
 
     public boolean avancar(Sala proxima) {
-        if (!salaConcluida || !getProximasSalas().contains(proxima)) return false;
+        if (!salaConcluida || precisaResolverFarol() || !getProximasSalas().contains(proxima)) return false;
         caminho.add(proxima);
         salaConcluida = false;
         return true;
@@ -61,6 +74,7 @@ public final class Partida {
         dados.setProperty("turnosDefesa", Integer.toString(personagem.getTurnosBonusDefesa()));
         dados.setProperty("caminho", caminho.stream().map(Enum::name).collect(Collectors.joining(",")));
         dados.setProperty("salaConcluida", Boolean.toString(salaConcluida));
+        if (decisaoFarol != null) dados.setProperty("decisaoFarol", decisaoFarol.name());
         dados.setProperty("itens", personagem.getInventario().stream()
                 .map(Enum::name).collect(Collectors.joining(",")));
         dados.setProperty("arma", personagem.getArmaEquipada() == null ? "" : personagem.getArmaEquipada().name());
@@ -82,7 +96,7 @@ public final class Partida {
         try (InputStream entrada = Files.newInputStream(arquivo)) {
             dados.load(entrada);
         }
-        Classe classe = Classe.valueOf(dados.getProperty("classe"));
+        Classe classe = Classe.valueOf(dados.getProperty("classe", ""));
         Personagem personagem = new Personagem(dados.getProperty("nome", "Aventureiro"), classe);
         List<Item> itens = new ArrayList<>();
         String listaItens = dados.getProperty("itens", "");
@@ -116,6 +130,14 @@ public final class Partida {
             partida.definirCaminho(caminhoAntigo(lerInteiro(dados, "sala", 0, 0, 4)));
         }
         partida.salaConcluida = Boolean.parseBoolean(dados.getProperty("salaConcluida", "false"));
+        String decisao = dados.getProperty("decisaoFarol", "");
+        if (!decisao.isBlank()) {
+            int farol = partida.caminho.indexOf(Sala.FAROL);
+            if (farol < 0 || (partida.getSala() == Sala.FAROL && !partida.salaConcluida)) {
+                throw new IllegalArgumentException("A decisão do farol está fora da rota salva.");
+            }
+            partida.decisaoFarol = Historia.DecisaoFarol.valueOf(decisao);
+        }
         return partida;
     }
 
