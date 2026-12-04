@@ -4,14 +4,20 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
+import javax.swing.JCheckBox;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
+import javax.swing.JSlider;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
@@ -30,10 +36,12 @@ public final class InterfaceGrafica {
 
     private final JFrame janela = new JFrame("CODEX RPG");
     private final JPanel conteudo = new JPanel(new BorderLayout(16, 16));
+    private final JPanel barraTopo = new JPanel(new BorderLayout());
     private final JTextArea arte = new JTextArea();
     private final JTextArea registro = new JTextArea();
-    private final JLabel cabecalho = new JLabel("CODEX RPG  /  A MASMORRA DESPERTA");
+    private final JLabel cabecalho = new JLabel("CODEX RPG  /  HORROR CÓSMICO");
     private final JLabel salaLabel = new JLabel("Escolha uma aventura");
+    private final JButton menu = new JButton("☰ MENU");
     private final JButton avancar = new JButton("Avançar ›");
     private final JButton atacar = new JButton("Atacar");
     private final JButton habilidade = new JButton("Habilidade");
@@ -43,6 +51,8 @@ public final class InterfaceGrafica {
 
     private Partida partida;
     private Inimigo inimigo;
+    private int tamanhoFonte = 14;
+    private boolean altoContraste;
 
     private InterfaceGrafica() {
         configurarJanela();
@@ -69,11 +79,18 @@ public final class InterfaceGrafica {
         salvar.addActionListener(evento -> salvarPartida());
         cabecalho.setForeground(VERDE);
         cabecalho.setFont(new Font(Font.MONOSPACED, Font.BOLD, 18));
-        conteudo.add(cabecalho, BorderLayout.NORTH);
+        barraTopo.setOpaque(false);
+        barraTopo.add(cabecalho, BorderLayout.CENTER);
+        menu.setFont(FONTE);
+        menu.addActionListener(evento -> abrirMenu());
+        menu.setEnabled(false);
+        barraTopo.add(menu, BorderLayout.EAST);
+        conteudo.add(barraTopo, BorderLayout.NORTH);
     }
 
     private void mostrarInicio() {
         limparConteudo();
+        menu.setEnabled(false);
         JPanel inicio = new JPanel(new BorderLayout(16, 16));
         inicio.setOpaque(false);
         JTextArea titulo = areaTexto();
@@ -82,7 +99,7 @@ public final class InterfaceGrafica {
         titulo.setText("""
                 +----------------------------------+
                 |          CODEX RPG              |
-                |     THE ASCII DUNGEON           |
+                |      HORROR COSMICO             |
                 +----------------------------------+
 
                     /--/           .-.
@@ -114,6 +131,7 @@ public final class InterfaceGrafica {
 
     private void mostrarCriacao() {
         limparConteudo();
+        menu.setEnabled(false);
         JPanel painel = new JPanel(new BorderLayout(12, 12));
         painel.setOpaque(false);
         JLabel titulo = rotulo("Escolha sua classe para iniciar a jornada");
@@ -152,6 +170,7 @@ public final class InterfaceGrafica {
             if (nome.isBlank()) nome = "Aventureiro";
             partida = new Partida(new Personagem(nome.trim(), escolhida));
             registro.setText("");
+            menu.setEnabled(true);
             abrirSala();
         });
         voltar.addActionListener(evento -> mostrarInicio());
@@ -166,7 +185,7 @@ public final class InterfaceGrafica {
     private void abrirSala() {
         limparConteudo();
         construirTelaJogo();
-        Sala sala = Sala.values()[partida.getSalaAtual()];
+        Sala sala = partida.getSala();
         inimigo = null;
         if (sala.temInimigo() && !partida.isSalaConcluida()) {
             inimigo = Inimigo.daSala(sala);
@@ -188,20 +207,23 @@ public final class InterfaceGrafica {
         lateral.setOpaque(false);
         arte.setForeground(AMBAR);
         arte.setBackground(PAINEL);
-        arte.setFont(FONTE);
+        arte.setFont(fonteAtual());
         arte.setEditable(false);
         arte.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-        lateral.add(arte, BorderLayout.CENTER);
+        lateral.setPreferredSize(new Dimension(380, 520));
+        JScrollPane arteComRolagem = new JScrollPane(arte);
+        arteComRolagem.setBorder(BorderFactory.createLineBorder(new Color(64, 107, 81)));
+        lateral.add(arteComRolagem, BorderLayout.CENTER);
         principal.add(lateral, BorderLayout.WEST);
 
         JPanel centro = new JPanel(new BorderLayout(10, 10));
         centro.setOpaque(false);
         salaLabel.setForeground(VERDE);
-        salaLabel.setFont(new Font(Font.MONOSPACED, Font.BOLD, 16));
+        salaLabel.setFont(new Font(Font.MONOSPACED, Font.BOLD, tamanhoFonte + 2));
         centro.add(salaLabel, BorderLayout.NORTH);
         registro.setForeground(VERDE);
         registro.setBackground(PAINEL);
-        registro.setFont(FONTE);
+        registro.setFont(fonteAtual());
         registro.setEditable(false);
         registro.setLineWrap(true);
         registro.setWrapStyleWord(true);
@@ -316,24 +338,37 @@ public final class InterfaceGrafica {
         jogador.descansar();
         if (sala == Sala.ABRIGO) jogador.adicionarItem(Item.POCAO);
         partida.concluirSala();
-        escrever("Você descansa e recupera vida e recurso.\n");
+        String relato = switch (sala) {
+            case PORTAO -> "A maré recua. Você se prepara para seguir o sinal.";
+            case ABRIGO -> "O abrigo do faroleiro ainda guarda suprimentos.";
+            case FAROL -> "A chama reacendida afasta a névoa por alguns instantes.";
+            default -> "O local está quieto o bastante para recuperar forças.";
+        };
+        escrever(relato + " Vida e foco recuperados.\n");
         if (sala == Sala.ABRIGO) escrever("Uma poção de cura estava escondida no abrigo.\n");
     }
 
     private void avancarSala() {
         if (!partida.isSalaConcluida()) return;
-        if (partida.getSalaAtual() == Sala.BOSS.ordinal()) {
+        if (partida.getSala() == Sala.BOSS) {
             encerrarAventura(true);
             return;
         }
-        partida.avancar();
+        List<Sala> destinos = partida.getProximasSalas();
+        if (destinos.isEmpty()) return;
+        Sala destino = destinos.getFirst();
+        if (destinos.size() > 1) {
+            destino = (Sala) JOptionPane.showInputDialog(janela, "Escolha a rota", "Mapa",
+                    JOptionPane.PLAIN_MESSAGE, null, destinos.toArray(), destinos.getFirst());
+        }
+        if (destino == null || !partida.avancar(destino)) return;
         abrirSala();
     }
 
     private void atualizarTela() {
         if (partida == null) return;
         Personagem jogador = partida.getPersonagem();
-        Sala sala = Sala.values()[partida.getSalaAtual()];
+        Sala sala = partida.getSala();
         salaLabel.setText(sala.getNome() + "  /  " + sala.getDescricao());
         arte.setText(arteSala(partida) + "\n"
                 + jogador.getNome() + "  Nv." + jogador.getNivel() + "\n"
@@ -354,6 +389,7 @@ public final class InterfaceGrafica {
         pocao.setEnabled(emCombate);
         skill.setEnabled(emCombate && !jogador.getSkillsDesbloqueadas().isEmpty());
         avancar.setEnabled(partida.isSalaConcluida() && sala != Sala.BOSS);
+        menu.setEnabled(true);
     }
 
     private void mostrarInventario() {
@@ -370,6 +406,106 @@ public final class InterfaceGrafica {
                 JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, opcoes, opcoes[0]);
         if (escolha == 0) usarConsumivelGUI();
         if (escolha == 1) equiparItem();
+    }
+
+    private void abrirMenu() {
+        JPopupMenu opcoes = new JPopupMenu();
+        JMenuItem mapa = new JMenuItem("Mapa e missões");
+        JMenuItem inventario = new JMenuItem("Inventário");
+        JMenuItem habilidades = new JMenuItem("Habilidades");
+        JMenuItem configuracoes = new JMenuItem("Configurações");
+        mapa.addActionListener(evento -> mostrarMapa());
+        inventario.addActionListener(evento -> mostrarInventario());
+        habilidades.addActionListener(evento -> mostrarArvoreSkills());
+        configuracoes.addActionListener(evento -> mostrarConfiguracoes());
+        opcoes.add(mapa);
+        opcoes.add(inventario);
+        opcoes.add(habilidades);
+        opcoes.addSeparator();
+        opcoes.add(configuracoes);
+        opcoes.show(menu, 0, menu.getHeight());
+    }
+
+    private void mostrarMapa() {
+        StringBuilder texto = new StringBuilder("MAPA DE MISSÕES\n\n")
+                .append(Sala.mapaAscii(partida.getCaminho())).append("\n\n");
+        for (Sala sala : partida.getCaminho()) {
+            texto.append("[x] ").append(sala.getNome()).append(" — ").append(sala.getDescricao()).append('\n');
+        }
+        texto.append("\nLocal atual: ").append(partida.getSala().getNome());
+        texto.append("\n\nPróximas rotas\n");
+        for (Sala destino : partida.getProximasSalas()) {
+            texto.append("[ ] ").append(destino.getNome()).append(" — ").append(destino.getDescricao()).append('\n');
+        }
+        JOptionPane.showMessageDialog(janela, new JScrollPane(areaComTexto(texto.toString())),
+                "Mapa e missões", JOptionPane.INFORMATION_MESSAGE);
+        if (!partida.isSalaConcluida() || partida.getProximasSalas().isEmpty()) return;
+        List<Sala> destinos = partida.getProximasSalas();
+        Sala destino = destinos.getFirst();
+        if (destinos.size() > 1) {
+            destino = (Sala) JOptionPane.showInputDialog(janela, "Escolha um destino", "Seguir rota",
+                    JOptionPane.PLAIN_MESSAGE, null, destinos.toArray(), destinos.getFirst());
+        } else {
+            int seguir = JOptionPane.showConfirmDialog(janela, "Seguir para " + destino.getNome() + "?",
+                    "Mapa", JOptionPane.YES_NO_OPTION);
+            if (seguir != JOptionPane.YES_OPTION) return;
+        }
+        if (destino != null && partida.avancar(destino)) abrirSala();
+    }
+
+    private void mostrarConfiguracoes() {
+        JPanel painel = new JPanel(new BorderLayout(8, 8));
+        JSlider tamanho = new JSlider(12, 22, tamanhoFonte);
+        tamanho.setMajorTickSpacing(2);
+        tamanho.setPaintTicks(true);
+        tamanho.setPaintLabels(true);
+        JCheckBox contraste = new JCheckBox("Alto contraste", altoContraste);
+        contraste.setOpaque(false);
+        painel.add(new JLabel("Tamanho da fonte"), BorderLayout.NORTH);
+        painel.add(tamanho, BorderLayout.CENTER);
+        painel.add(contraste, BorderLayout.SOUTH);
+        int resultado = JOptionPane.showConfirmDialog(janela, painel, "Configurações da interface",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (resultado == JOptionPane.OK_OPTION) {
+            tamanhoFonte = tamanho.getValue();
+            altoContraste = contraste.isSelected();
+            aplicarConfiguracoes();
+        }
+    }
+
+    private void aplicarConfiguracoes() {
+        Font fonte = fonteAtual();
+        arte.setFont(fonte);
+        registro.setFont(fonte);
+        salaLabel.setFont(new Font(Font.MONOSPACED, Font.BOLD, tamanhoFonte + 2));
+        cabecalho.setFont(new Font(Font.MONOSPACED, Font.BOLD, tamanhoFonte + 4));
+        menu.setFont(fonte);
+        Color texto = altoContraste ? Color.WHITE : VERDE;
+        Color fundo = altoContraste ? Color.BLACK : PAINEL;
+        aplicarTema(conteudo, fonte, texto, fundo);
+        arte.setForeground(altoContraste ? Color.YELLOW : AMBAR);
+        salaLabel.setFont(new Font(Font.MONOSPACED, Font.BOLD, tamanhoFonte + 2));
+        cabecalho.setFont(new Font(Font.MONOSPACED, Font.BOLD, tamanhoFonte + 4));
+        conteudo.setBackground(altoContraste ? Color.BLACK : FUNDO);
+        janela.repaint();
+    }
+
+    private void aplicarTema(Container container, Font fonte, Color texto, Color fundo) {
+        for (Component componente : container.getComponents()) {
+            if (componente instanceof JButton botao) {
+                botao.setFont(fonte);
+                botao.setForeground(texto);
+                botao.setBackground(fundo);
+            } else if (componente instanceof JTextArea area) {
+                area.setFont(fonte);
+                area.setForeground(texto);
+                area.setBackground(fundo);
+            } else if (componente instanceof JLabel label) {
+                label.setFont(fonte);
+                label.setForeground(texto);
+            }
+            if (componente instanceof Container filho) aplicarTema(filho, fonte, texto, fundo);
+        }
     }
 
     private void usarConsumivelGUI() {
@@ -492,6 +628,7 @@ public final class InterfaceGrafica {
     private void carregarPartida() {
         try {
             partida = Partida.carregar(ARQUIVO_PARTIDA);
+            menu.setEnabled(true);
             abrirSala();
         } catch (IOException | IllegalArgumentException erro) {
             JOptionPane.showMessageDialog(janela, "Não foi possível carregar: " + erro.getMessage(),
@@ -511,6 +648,7 @@ public final class InterfaceGrafica {
         pocao.setEnabled(false);
         skill.setEnabled(false);
         avancar.setEnabled(false);
+        menu.setEnabled(false);
         JButton voltar = botao("Voltar ao início");
         voltar.addActionListener(evento -> mostrarInicio());
         JPanel rodape = new JPanel(new BorderLayout());
@@ -521,15 +659,12 @@ public final class InterfaceGrafica {
     }
 
     private String arteSala(Partida partida) {
-        String mapa = "MAPA\n";
-        for (int i = 0; i < Sala.values().length; i++) {
-            mapa += (i == partida.getSalaAtual() ? " @ " : i < partida.getSalaAtual() ? " x " : " . ")
-                    + (i < Sala.values().length - 1 ? "---" : "\n");
-        }
-        if (Sala.values()[partida.getSalaAtual()] == Sala.BOSS) {
-            return mapa + "\n    /\\_/\\\n   ( o.o )\n    > ^ <\n";
-        }
-        return mapa + "\n       |\n      /|\\\n      / \\\n";
+        Sala sala = partida.getSala();
+        String asciiInimigo = inimigo == null ? "" : "\n\n" + inimigo.getArte();
+        return sala.getArte() + asciiInimigo + "\n\nMAPA\n" + Sala.mapaAscii(partida.getCaminho()) + "\n\nROTA\n"
+                + partida.getCaminho().stream().map(Sala::getNome).collect(java.util.stream.Collectors.joining(" > "))
+                + "\n\nSAÍDAS\n" + sala.getProximas().stream().map(Sala::getNome)
+                .collect(java.util.stream.Collectors.joining(" / "));
     }
 
     private String barra(int valor, int maximo) {
@@ -576,7 +711,7 @@ public final class InterfaceGrafica {
 
     private void limparConteudo() {
         conteudo.removeAll();
-        conteudo.add(cabecalho, BorderLayout.NORTH);
+        conteudo.add(barraTopo, BorderLayout.NORTH);
         conteudo.setBackground(FUNDO);
     }
 
@@ -584,9 +719,9 @@ public final class InterfaceGrafica {
         JTextArea area = new JTextArea();
         area.setEditable(false);
         area.setLineWrap(false);
-        area.setFont(FONTE);
-        area.setForeground(VERDE);
-        area.setBackground(PAINEL);
+        area.setFont(fonteAtual());
+        area.setForeground(altoContraste ? Color.WHITE : VERDE);
+        area.setBackground(altoContraste ? Color.BLACK : PAINEL);
         area.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
         return area;
     }
@@ -594,19 +729,21 @@ public final class InterfaceGrafica {
     private JLabel rotulo(String texto) {
         JLabel rotulo = new JLabel(texto);
         rotulo.setForeground(VERDE);
-        rotulo.setFont(FONTE);
+        rotulo.setFont(fonteAtual());
         return rotulo;
     }
 
     private JButton botao(String texto) {
         JButton botao = new JButton(texto);
-        botao.setFont(FONTE);
-        botao.setForeground(VERDE);
-        botao.setBackground(PAINEL);
+        botao.setFont(fonteAtual());
+        botao.setForeground(altoContraste ? Color.WHITE : VERDE);
+        botao.setBackground(altoContraste ? Color.BLACK : PAINEL);
         botao.setFocusPainted(false);
         botao.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(new Color(64, 107, 81)),
                 BorderFactory.createEmptyBorder(9, 12, 9, 12)));
         return botao;
     }
+
+    private Font fonteAtual() { return new Font(Font.MONOSPACED, Font.PLAIN, tamanhoFonte); }
 }

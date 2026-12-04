@@ -14,22 +14,34 @@ import java.util.stream.Collectors;
 
 public final class Partida {
     private final Personagem personagem;
-    private int salaAtual;
+    private final List<Sala> caminho = new ArrayList<>();
     private boolean salaConcluida;
 
     public Partida(Personagem personagem) {
         this.personagem = personagem;
+        caminho.add(Sala.PORTAO);
     }
 
     public Personagem getPersonagem() { return personagem; }
-    public int getSalaAtual() { return salaAtual; }
+    public int getSalaAtual() { return caminho.getLast().ordinal(); }
+    public Sala getSala() { return caminho.getLast(); }
+    public List<Sala> getCaminho() { return List.copyOf(caminho); }
+    public List<Sala> getProximasSalas() { return getSala().getProximas(); }
     public boolean isSalaConcluida() { return salaConcluida; }
 
     public void concluirSala() { salaConcluida = true; }
 
     public void avancar() {
-        salaAtual = Math.min(salaAtual + 1, Sala.values().length - 1);
+        List<Sala> proximas = getProximasSalas();
+        if (proximas.isEmpty()) return;
+        avancar(proximas.getFirst());
+    }
+
+    public boolean avancar(Sala proxima) {
+        if (!salaConcluida || !getProximasSalas().contains(proxima)) return false;
+        caminho.add(proxima);
         salaConcluida = false;
+        return true;
     }
 
     public void salvar(Path arquivo) throws IOException {
@@ -47,7 +59,7 @@ public final class Partida {
         dados.setProperty("turnosDano", Integer.toString(personagem.getTurnosBonusDano()));
         dados.setProperty("bonusDefesa", Integer.toString(personagem.getBonusDefesaTemporario()));
         dados.setProperty("turnosDefesa", Integer.toString(personagem.getTurnosBonusDefesa()));
-        dados.setProperty("sala", Integer.toString(salaAtual));
+        dados.setProperty("caminho", caminho.stream().map(Enum::name).collect(Collectors.joining(",")));
         dados.setProperty("salaConcluida", Boolean.toString(salaConcluida));
         dados.setProperty("itens", personagem.getInventario().stream()
                 .map(Enum::name).collect(Collectors.joining(",")));
@@ -96,9 +108,40 @@ public final class Partida {
                 lerInteiro(dados, "turnosDefesa", 0, 0, 100));
 
         Partida partida = new Partida(personagem);
-        partida.salaAtual = lerInteiro(dados, "sala", 0, 0, Sala.values().length - 1);
+        String caminhoSalvo = dados.getProperty("caminho", "");
+        if (!caminhoSalvo.isBlank()) {
+            List<Sala> salas = Arrays.stream(caminhoSalvo.split(",")).map(Sala::valueOf).toList();
+            partida.definirCaminho(salas);
+        } else {
+            partida.definirCaminho(caminhoAntigo(lerInteiro(dados, "sala", 0, 0, 4)));
+        }
         partida.salaConcluida = Boolean.parseBoolean(dados.getProperty("salaConcluida", "false"));
         return partida;
+    }
+
+    private void definirCaminho(List<Sala> salas) {
+        if (salas.isEmpty() || salas.getFirst() != Sala.PORTAO) {
+            throw new IllegalArgumentException("O caminho salvo não começa no portão.");
+        }
+        for (int i = 1; i < salas.size(); i++) {
+            if (!salas.get(i - 1).getProximas().contains(salas.get(i))) {
+                throw new IllegalArgumentException("O caminho salvo contém uma transição inválida.");
+            }
+        }
+        caminho.clear();
+        caminho.addAll(salas);
+    }
+
+    private static List<Sala> caminhoAntigo(int salaAntiga) {
+        return switch (salaAntiga) {
+            case 0 -> List.of(Sala.PORTAO);
+            case 1 -> List.of(Sala.PORTAO, Sala.BRUMA, Sala.CAPELA, Sala.ABRIGO);
+            case 2 -> List.of(Sala.PORTAO, Sala.MARCA, Sala.OSSUARIO);
+            case 3 -> List.of(Sala.PORTAO, Sala.MARCA, Sala.OSSUARIO, Sala.ABRIGO, Sala.ARQUIVO);
+            case 4 -> List.of(Sala.PORTAO, Sala.MARCA, Sala.OSSUARIO, Sala.ABRIGO,
+                    Sala.ARQUIVO, Sala.FAROL, Sala.CRATERA, Sala.VESTIBULO, Sala.BOSS);
+            default -> List.of(Sala.PORTAO);
+        };
     }
 
     private static int lerInteiro(Properties dados, String chave, int padrao, int minimo, int maximo) {

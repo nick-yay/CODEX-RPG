@@ -1,6 +1,6 @@
-# CODEX-RPG
+# CODEX-RPG — Horror Cósmico
 
-RPG de fantasia para terminal, escrito em Java 21. O controlador principal `Jogo` usa Singleton, e regras e estado da campanha ficam em classes próprias.
+RPG de horror cósmico em Java 21, com menus em Swing e modo alternativo de terminal. O controlador principal `Jogo` usa Singleton, e regras e estado da campanha ficam em classes próprias.
 
 ## Requisitos
 
@@ -23,7 +23,10 @@ java -jar target/codex-rpg-0.1.0-SNAPSHOT.jar --terminal
 ## Funcionalidades
 
 - Cinco classes jogáveis com atributos, recursos e habilidades próprias.
-- Masmorra com mapa de salas, encontros, áreas de descanso e chefe.
+- Mapa ASCII jogável e ramificado com costa sem estrelas, praia marcada, vila envolta em névoa, capela invertida, ossuário, abrigo, dormitório inundado, arquivo submerso, farol e cratera.
+- Três missões ligadas ao sinal vindo do mar, à chama apagada do farol e à presença no céu. A rota inicial oferece caminhos alternativos que mudam cenários, inimigos e recompensas.
+- Menu durante a aventura com mapa, missões, inventário, skills e configurações de fonte, contraste e arte ASCII no modo de terminal.
+- Artes ASCII originais para cenários e criaturas do horror cósmico.
 - Combate por turnos com ataque, habilidade, poções, defesa e equipamentos.
 - Inventário, ouro, armas e armaduras encontrados durante a aventura.
 - Consumíveis de cura e foco, elixires e tônicos que dão bônus temporários de dano ou defesa.
